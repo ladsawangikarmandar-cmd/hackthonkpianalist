@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NMC Smart Waste — AI KPI Analyst</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #181c27;
+      --card:     #1e2333;
+      --border:   #2a3047;
+      --green:    #27ae60;
+      --green-dim:#1a7a40;
+      --gold:     #f39c12;
+      --red:      #e74c3c;
+      --blue:     #3498db;
+      --navy:     #1a237e;
+      --text:     #e8ecf4;
+      --muted:    #8892a4;
+      --accent:   #4ade80;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── TOP NAV ─────────────────────────────────────── */
+    .nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-logo {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.3px;
+    }
+    .nav-logo span { color: var(--muted); font-weight: 500; }
+    .nav-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(39,174,96,0.12);
+      border: 1px solid rgba(39,174,96,0.3);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+    .nav-badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── LAYOUT ──────────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: calc(100vh - 56px);
+    }
+
+    /* ── SIDEBAR ─────────────────────────────────────── */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    /* ── METRIC CARDS (top of sidebar) ──────────────── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .metric-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .metric-value { font-size: 18px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; }
+    .metric-sub   { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+    /* ── ZONE LIST ───────────────────────────────────── */
+    .zone-list-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+    }
+    .zone-list-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .zone-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+      border: 1px solid transparent;
+      margin-bottom: 4px;
+    }
+    .zone-item:hover { background: var(--card); }
+    .zone-item.selected {
+      background: rgba(39,174,96,0.1);
+      border-color: rgba(39,174,96,0.3);
+    }
+    .zone-rank {
+      font-size: 11px;
+      color: var(--muted);
+      width: 16px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .zone-name {
+      font-size: 13px;
+      color: var(--text);
+      flex: 1;
+    }
+    .zone-bar-track {
+      width: 60px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .zone-bar-fill { height: 100%; border-radius: 2px; }
+    .zone-score {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      width: 34px;
+      text-align: right;
+    }
+
+    /* ── MAIN PANEL ──────────────────────────────────── */
+    .main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* ── ZONE DETAIL BAR ─────────────────────────────── */
+    .zone-detail-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      min-height: 64px;
+    }
+    .zone-detail-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      flex: 1;
+      min-width: 140px;
+    }
+    .zone-detail-title span { color: var(--muted); font-size: 12px; font-weight: 500; margin-left: 8px; }
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+    .stat-chip-label { font-size: 10px; color: var(--muted); }
+    .stat-chip-val   { font-size: 13px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; }
+
+    /* ── AI CHAT AREA ────────────────────────────────── */
+    .chat-container { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+
+    .msg-row { display: flex; gap: 10px; align-items: flex-start; }
+    .msg-row.user-row { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .avatar-ai  { background: rgba(26,35,126,0.8); color: #9FA8DA; border: 1px solid rgba(26,35,126,0.6); }
+    .avatar-you { background: rgba(39,174,96,0.2); color: var(--accent); border: 1px solid rgba(39,174,96,0.3); }
+
+    .bubble {
+      max-width: 75%;
+      padding: 12px 15px;
+      border-radius: 12px;
+      line-height: 1.65;
+      font-size: 13.5px;
+    }
+    .bubble-ai {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px 12px 12px 12px;
+      color: var(--text);
+    }
+    .bubble-you {
+      background: rgba(39,174,96,0.15);
+      border: 1px solid rgba(39,174,96,0.25);
+      border-radius: 12px 4px 12px 12px;
+      color: var(--text);
+    }
+    .bubble-ai b  { color: var(--accent); font-weight: 600; }
+    .bubble-ai li { margin-left: 16px; margin-bottom: 3px; }
+
+    /* typing dots */
+    .typing-dots { display: flex; gap: 5px; padding: 4px 2px; align-items: center; }
+    .typing-dots span {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--muted);
+      animation: blink 1.3s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,60%,100%{opacity:0.3} 30%{opacity:1} }
+
+    /* ── QUICK QUESTIONS ─────────────────────────────── */
+    .quick-area {
+      padding: 8px 24px 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .quick-label { width: 100%; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+    .q-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .q-chip:hover { border-color: var(--green); color: var(--accent); background: rgba(39,174,96,0.08); }
+
+    /* ── INPUT ROW ───────────────────────────────────── */
+    .input-area {
+      padding: 12px 24px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--surface);
+    }
+    .input-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 14px;
+      transition: border-color 0.15s;
+    }
+    .input-wrap:focus-within { border-color: var(--green); }
+    .input-wrap input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 13.5px;
+      padding: 11px 0;
+    }
+    .input-wrap input::placeholder { color: var(--muted); }
+
+    .zone-select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 10px 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      outline: none;
+    }
+    .zone-select:focus { border-color: var(--green); }
+
+    .send-btn {
+      background: var(--green);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .send-btn:hover   { background: var(--green-dim); }
+    .send-btn:active  { transform: scale(0.97); }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .report-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .report-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+    /* ── SCROLLBAR ───────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── LOADING SPINNER ─────────────────────────────── */
+    .loading-text {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── NAV ──────────────────────────────────────────────────── -->
+<nav class="nav">
+  <div class="nav-logo">NMC Smart Waste <span>/ AI KPI Analyst</span></div>
+  <div class="nav-badge">Gemini 1.5 Flash · Live</div>
+</nav>
+
+<!-- ── MAIN LAYOUT ───────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- ── SIDEBAR ──────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">City Overview · 2024</div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Total Waste</div>
+          <div class="metric-value" style="color:var(--accent)">44.4K</div>
+          <div class="metric-sub">tonnes collected</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Avg KPI Score</div>
+          <div class="metric-value" style="color:var(--gold)">8.28</div>
+          <div class="metric-sub">city average</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Overflow Events</div>
+          <div class="metric-value" style="color:var(--red)">3,236</div>
+          <div class="metric-sub">needs attention</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Resolved</div>
+          <div class="metric-value" style="color:var(--blue)">68.4%</div>
+          <div class="metric-sub">complaints closed</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="zone-list-wrap">
+      <div class="zone-list-label">10 NMC Zones — click to select</div>
+      <div id="zone-list">
+        <div class="loading-text">Loading zones...</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN PANEL ────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Zone detail bar -->
+    <div class="zone-detail-bar" id="zone-detail-bar">
+      <div class="zone-detail-title">
+        All Zones
+        <span>Select a zone on the left for focused analysis</span>
+      </div>
+    </div>
+
+    <!-- Chat messages -->
+    <div class="chat-container" id="chat-container">
+      <div class="msg-row">
+        <div class="avatar avatar-ai">AI</div>
+        <div class="bubble bubble-ai">
+          Hello! I'm your <b>AI KPI Analyst</b> for Nagpur Municipal Corporation.<br><br>
+          I have access to the full 2024 KPI scorecard across all 10 NMC zones — 
+          collection efficiency, overflow events, citizen satisfaction, fuel consumption, 
+          and monthly performance scores.<br><br>
+          Try one of the quick questions below, or click any zone on the left 
+          and ask me anything about it.
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick questions -->
+    <div class="quick-area">
+      <div class="quick-label">Quick questions</div>
+      <button class="q-chip" onclick="sendQ('Why is Laxmi Nagar the lowest-ranked zone and what should NMC do?')">Why is Laxmi Nagar lowest?</button>
+      <button class="q-chip" onclick="sendQ('What makes Mangalwari the best performing zone?')">What makes Mangalwari best?</button>
+      <button class="q-chip" onclick="sendQ('Which 3 zones need urgent attention right now?')">Which zones need urgent action?</button>
+      <button class="q-chip" onclick="sendQ('How can NMC reduce overflow events by 40% across all zones?')">How to cut overflow by 40%?</button>
+      <button class="q-chip" onclick="sendQ('What is the monsoon impact on collection efficiency?')">Monsoon impact on efficiency?</button>
+    </div>
+
+    <!-- Input row -->
+    <div class="input-area">
+      <div class="input-wrap">
+        <input
+          type="text"
+          id="user-input"
+          placeholder="Ask about any zone, KPI trend, or recommendation..."
+          onkeydown="if(event.key==='Enter') sendMsg()"
+        />
+      </div>
+      <select class="zone-select" id="zone-select" onchange="onZoneSelectChange()">
+        <option value="all">All Zones</option>
+      </select>
+      <button class="report-btn" onclick="getMonthlyReport()">Monthly Report</button>
+      <button class="send-btn" id="send-btn" onclick="sendMsg()">Ask Gemini →</button>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ── Zone data (used for sidebar) ──────────────────────────────
+  const ZONE_DATA = [
+    { name: "Mangalwari",    score: 8.54, eff: 106.2, overflow: 28,  sat: 4.1, trend: "up"     },
+    { name: "Dharampeth",    score: 8.46, eff: 104.8, overflow: 31,  sat: 4.0, trend: "up"     },
+    { name: "Ashi Nagar",    score: 8.36, eff: 101.9, overflow: 35,  sat: 3.9, trend: "stable" },
+    { name: "Hanuman Nagar", score: 8.34, eff: 101.4, overflow: 33,  sat: 3.8, trend: "stable" },
+    { name: "Gandhibagh",    score: 8.28, eff: 100.2, overflow: 38,  sat: 3.8, trend: "stable" },
+    { name: "Satranjipura",  score: 8.22, eff:  99.1, overflow: 41,  sat: 3.7, trend: "stable" },
+    { name: "Nehru Nagar",   score: 8.21, eff:  98.7, overflow: 42,  sat: 3.6, trend: "down"   },
+    { name: "Lakadgang",     score: 8.21, eff:  98.5, overflow: 44,  sat: 3.6, trend: "down"   },
+    { name: "Dhantoli",      score: 8.13, eff:  97.2, overflow: 48,  sat: 3.5, trend: "down"   },
+    { name: "Laxmi Nagar",   score: 8.08, eff:  95.8, overflow: 52,  sat: 3.4, trend: "down"   },
+  ];
+
+  let selectedZone = "all";
+
+  // ── Colour helper ─────────────────────────────────────────────
+  function scoreColor(s) {
+    if (s >= 8.4) return "#4ade80";
+    if (s >= 8.2) return "#f39c12";
+    return "#e74c3c";
+  }
+
+  // ── Render sidebar zone list ──────────────────────────────────
+  function renderZones() {
+    const list = document.getElementById("zone-list");
+    list.innerHTML = ZONE_DATA.map((z, i) => {
+      const pct = ((z.score - 7.8) / (8.8 - 7.8) * 100).toFixed(0);
+      const trendIcon = z.trend === "up" ? "↑" : z.trend === "down" ? "↓" : "→";
+      const trendColor = z.trend === "up" ? "#4ade80" : z.trend === "down" ? "#e74c3c" : "#8892a4";
+      return `
+        <div class="zone-item ${selectedZone === z.name ? 'selected' : ''}"
+             onclick="selectZone('${z.name}')">
+          <span class="zone-rank">${i + 1}</span>
+          <span class="zone-name">${z.name}</span>
+          <span style="font-size:10px;color:${trendColor}">${trendIcon}</span>
+          <div class="zone-bar-track">
+            <div class="zone-bar-fill" style="width:${pct}%;background:${scoreColor(z.score)}"></div>
+          </div>
+          <span class="zone-score" style="color:${scoreColor(z.score)}">${z.score.toFixed(2)}</span>
+        </div>`;
+    }).join("");
+  }
+
+  // ── Select a zone ─────────────────────────────────────────────
+  function selectZone(name) {
+    selectedZone = name;
+    document.getElementById("zone-select").value = name;
+    renderZones();
+    updateDetailBar(name);
+  }
+
+  // ── Dropdown change ───────────────────────────────────────────
+  function onZoneSelectChange() {
+    const val = document.getElementById("zone-select").value;
+    if (val === "all") {
+      selectedZone = "all";
+      renderZones();
+      updateDetailBar("all");
+    } else {
+      selectZone(val);
+    }
+  }
+
+  // ── Update the detail bar at the top ─────────────────────────
+  function updateDetailBar(zone) {
+    const bar = document.getElementById("zone-detail-bar");
+    if (zone === "all") {
+      bar.innerHTML = `
+        <div class="zone-detail-title">
+          All Zones
+          <span>Select a zone on the left for focused analysis</span>
+        </div>`;
+      return;
+    }
+    const z = ZONE_DATA.find(x => x.name === zone);
+    if (!z) return;
+    const c = scoreColor(z.score);
+    bar.innerHTML = `
+      <div class="zone-detail-title">${z.name} Zone</div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">KPI Score</span>
+        <span class="stat-chip-val" style="color:${c}">${z.score.toFixed(2)}</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">Efficiency</span>
+        <span class="stat-chip-val">${z.eff.toFixed(1)}%</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">Overflow</span>
+        <span class="stat-chip-val" style="color:#e74c3c">${z.overflow}</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-chip-label">Satisfaction</span>
+        <span class="stat-chip-val">${z.sat.toFixed(1)}/5</span>
+      </div>
+      <button onclick="sendQ('Give me a complete analysis of ${z.name} zone — strengths, weaknesses, and 3 specific actions NMC should take.')"
+        style="margin-left:auto;background:rgba(39,174,96,0.15);border:1px solid rgba(39,174,96,0.3);
+               color:#4ade80;border-radius:8px;padding:6px 14px;font-size:12px;
+               font-family:Inter,sans-serif;cursor:pointer;">
+        Analyse this zone →
+      </button>`;
+  }
+
+  // ── Populate zone dropdown ────────────────────────────────────
+  function populateSelect() {
+    const sel = document.getElementById("zone-select");
+    ZONE_DATA.forEach(z => {
+      const opt = document.createElement("option");
+      opt.value = z.name;
+      opt.textContent = z.name;
+      sel.appendChild(opt);
+    });
+  }
+
+  // ── Add a message bubble ──────────────────────────────────────
+  function addMsg(text, isUser) {
+    const container = document.getElementById("chat-container");
+    const row = document.createElement("div");
+    row.className = "msg-row" + (isUser ? " user-row" : "");
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar " + (isUser ? "avatar-you" : "avatar-ai");
+    avatar.textContent = isUser ? "You" : "AI";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble " + (isUser ? "bubble-you" : "bubble-ai");
+
+    if (isUser) {
+      bubble.textContent = text;
+    } else {
+      // Format AI response: bold **text**, bullet points
+      bubble.innerHTML = text
+        .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+        .replace(/\*(.*?)\*/g, "<i>$1</i>")
+        .replace(/^- (.+)$/gm, "<li>$1</li>")
+        .replace(/(<li>.*<\/li>)/gs, "<ul style='padding-left:16px;margin:6px 0'>$1</ul>")
+        .replace(/\n\n/g, "<br><br>")
+        .replace(/\n/g, "<br>");
+    }
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    container.appendChild(row);
+    container.scrollTop = container.scrollHeight;
+    return bubble;
+  }
+
+  // ── Typing indicator ──────────────────────────────────────────
+  function showTyping() {
+    const container = document.getElementById("chat-container");
+    const row = document.createElement("div");
+    row.className = "msg-row";
+    row.id = "typing-row";
+    row.innerHTML = `
+      <div class="avatar avatar-ai">AI</div>
+      <div class="bubble bubble-ai">
+        <div class="typing-dots">
+          <span></span><span></span><span></span>
+        </div>
+      </div>`;
+    container.appendChild(row);
+    container.scrollTop = container.scrollHeight;
+  }
+  function hideTyping() {
+    const t = document.getElementById("typing-row");
+    if (t) t.remove();
+  }
+
+  // ── Call your Python backend ──────────────────────────────────
+  async function callBackend(question, zone) {
+    const response = await fetch("http://127.0.0.1:8000/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: question, zone: zone })
+    });
+    if (!response.ok) throw new Error("Server error: " + response.status);
+    const data = await response.json();
+    return data.answer;
+  }
+
+  // ── Send message ──────────────────────────────────────────────
+  async function sendMsg() {
+    const input  = document.getElementById("user-input");
+    const btn    = document.getElementById("send-btn");
+    const q      = input.value.trim();
+    if (!q) return;
+
+    input.value = "";
+    btn.disabled = true;
+
+    addMsg(q, true);
+    showTyping();
+
+    try {
+      const zone = document.getElementById("zone-select").value;
+      const answer = await callBackend(q, zone);
+      hideTyping();
+      addMsg(answer, false);
+    } catch (err) {
+      hideTyping();
+      addMsg("⚠ Could not reach the backend. Make sure your Python server is running on 127.0.0.1:8000.", false);
+    }
+
+    btn.disabled = false;
+    input.focus();
+  }
+
+  // ── Quick question button ──────────────────────────────────────
+  function sendQ(question) {
+    document.getElementById("user-input").value = question;
+    sendMsg();
+  }
+
+  // ── Monthly report ─────────────────────────────────────────────
+  async function getMonthlyReport() {
+    addMsg("Generate a full monthly performance report for all 10 NMC zones.", true);
+    showTyping();
+    try {
+      const r = await fetch("http://127.0.0.1:8000/monthly-report");
+      const data = await r.json();
+      hideTyping();
+      addMsg(data.report, false);
+    } catch (err) {
+      hideTyping();
+      addMsg("⚠ Could not reach the backend. Make sure your Python server is running on 127.0.0.1:8000.", false);
+    }
+  }
+
+  // ── Init ───────────────────────────────────────────────────────
+  renderZones();
+  populateSelect();
+</script>
+</body>
+</html>
